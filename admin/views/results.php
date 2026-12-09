@@ -203,6 +203,8 @@ $base_url = admin_url( 'admin.php?page=auditpilot-content-audit-results&scan_id=
 				 */
 				$post_type_obj = get_post_type_object( $issue->post_type );
 				$pt_label      = $post_type_obj ? $post_type_obj->labels->singular_name : $issue->post_type;
+				// get_edit_post_link() returns null when the user can't edit the post, or it was deleted since the scan.
+				$edit_link = get_edit_post_link( $issue->post_id );
 				?>
 			<tr class="apca-issue-row apca-issue-<?php echo esc_attr( $issue->severity ); ?>">
 				<td class="apca-col-severity">
@@ -225,18 +227,15 @@ $base_url = admin_url( 'admin.php?page=auditpilot-content-audit-results&scan_id=
 					<?php echo esc_html( $issue->message ); ?>
 				</td>
 				<td class="apca-col-actions">
-					<?php if ( ! empty( $issue->post_url ) ) :
-						// get_edit_post_link() returns null when the user can't edit the post, or it was deleted since the scan.
-						$edit_link = get_edit_post_link( $issue->post_id );
-
-						if ( $edit_link ) : ?>
-							<a href="<?php echo esc_url( $edit_link ); ?>" class="button button-small" target="_blank" rel="noopener noreferrer">
-								<?php esc_html_e( 'Edit', 'auditpilot-content-audit' ); ?>
-							</a>
+					<?php if ( ! empty( $issue->post_url ) ) : ?>
+						<?php if ( $edit_link ) : ?>
+					<a href="<?php echo esc_url( $edit_link ); ?>" class="button button-small" target="_blank" rel="noopener noreferrer">
+							<?php esc_html_e( 'Edit', 'auditpilot-content-audit' ); ?>
+					</a>
 						<?php endif; ?>
-						<a href="<?php echo esc_url( $issue->post_url ); ?>" class="button button-small" target="_blank" rel="noopener noreferrer">
-							<?php esc_html_e( 'View', 'auditpilot-content-audit' ); ?>
-						</a>
+					<a href="<?php echo esc_url( $issue->post_url ); ?>" class="button button-small" target="_blank" rel="noopener noreferrer">
+						<?php esc_html_e( 'View', 'auditpilot-content-audit' ); ?>
+					</a>
 					<?php endif; ?>
 				</td>
 			</tr>
