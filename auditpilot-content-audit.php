@@ -3,10 +3,10 @@
  * Plugin Name: AuditPilot – Smart Content Audit
  * Plugin URI: https://wordpress.org/plugins/auditpilot-content-audit/
  * Description: Audit your WordPress content for SEO, accessibility, quality, and best practices.
- * Version: 1.0.2
+ * Version: 1.1
  * Author: Alkesh Miyani
  * Author URI: https://miyanialkesh7.com
- * License: GPL v2 or later
+ * License: GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: auditpilot-content-audit
  * Domain Path: /languages
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'APCA_VERSION', '1.0.2' );
+define( 'APCA_VERSION', '1.1' );
 define( 'APCA_FILE', __FILE__ );
 define( 'APCA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'APCA_URL', plugin_dir_url( __FILE__ ) );
@@ -33,6 +33,8 @@ require_once APCA_PATH . 'includes/class-apca-plugin.php';
 if ( ! function_exists( 'apca_plugin' ) ) {
 	/**
 	 * Get the plugin's singleton instance.
+	 *
+	 * @since 1.0
 	 *
 	 * @return APCA_Plugin
 	 */

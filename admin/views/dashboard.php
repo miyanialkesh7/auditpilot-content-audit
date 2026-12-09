@@ -2,6 +2,17 @@
 /**
  * Dashboard page view.
  *
+ * Included by APCA_Admin::render_dashboard(). The "Start New Scan" button is
+ * driven by admin/js/admin.js, which runs the scan over AJAX in batches.
+ *
+ * Variables built here for the markup below:
+ *   $latest_scan     object  Most recent scan row, or null if none has run.
+ *   $score_data      array   Overall and per-category scores (completed scans only).
+ *   $summary         array   Issue counts by severity/category/post type (completed scans only).
+ *   $category_icons  array   Category slug => emoji shown on the category cards.
+ *
+ * @since 1.0
+ *
  * @package AuditPilot_Content_Audit
  */
 
@@ -45,11 +56,17 @@ $category_icons = array(
 					<p>
 						<?php if ( 'completed' === $latest_scan->status ) : ?>
 							<?php
+							$time_ago = sprintf(
+								/* translators: %s: human-readable time difference, e.g. "5 minutes" */
+								__( '%s ago', 'auditpilot-content-audit' ),
+								human_time_diff( strtotime( $latest_scan->completed_at ), strtotime( current_time( 'mysql' ) ) )
+							);
+
 							echo wp_kses(
 								sprintf(
-									/* translators: 1: time ago, 2: number of posts scanned, 3: number of issues found */
+									/* translators: 1: time ago (e.g. "5 minutes ago"), 2: number of posts scanned, 3: number of issues found */
 									__( 'Last scan completed %1$s — %2$s posts scanned, %3$s issues found.', 'auditpilot-content-audit' ),
-									'<strong>' . esc_html( human_time_diff( strtotime( $latest_scan->completed_at ), strtotime( current_time( 'mysql' ) ) ) . ' ' . __( 'ago', 'auditpilot-content-audit' ) ) . '</strong>',
+									'<strong>' . esc_html( $time_ago ) . '</strong>',
 									'<strong>' . esc_html( number_format_i18n( $latest_scan->scanned_posts ) ) . '</strong>',
 									'<strong>' . esc_html( number_format_i18n( $latest_scan->issues_found ) ) . '</strong>'
 								),
@@ -171,13 +188,13 @@ $category_icons = array(
 					</div>
 					<div class="apca-category-badges">
 						<?php if ( $counts['error'] > 0 ) : ?>
-							<span class="apca-badge apca-badge-error"><?php echo esc_html( (string) $counts['error'] ); ?> <?php esc_html_e( 'errors', 'auditpilot-content-audit' ); ?></span>
+							<span class="apca-badge apca-badge-error"><?php echo esc_html( sprintf( /* translators: %s: number of errors */ _n( '%s error', '%s errors', $counts['error'], 'auditpilot-content-audit' ), number_format_i18n( $counts['error'] ) ) ); ?></span>
 						<?php endif; ?>
 						<?php if ( $counts['warning'] > 0 ) : ?>
-							<span class="apca-badge apca-badge-warning"><?php echo esc_html( (string) $counts['warning'] ); ?> <?php esc_html_e( 'warnings', 'auditpilot-content-audit' ); ?></span>
+							<span class="apca-badge apca-badge-warning"><?php echo esc_html( sprintf( /* translators: %s: number of warnings */ _n( '%s warning', '%s warnings', $counts['warning'], 'auditpilot-content-audit' ), number_format_i18n( $counts['warning'] ) ) ); ?></span>
 						<?php endif; ?>
 						<?php if ( $counts['info'] > 0 ) : ?>
-							<span class="apca-badge apca-badge-info"><?php echo esc_html( (string) $counts['info'] ); ?> <?php esc_html_e( 'info', 'auditpilot-content-audit' ); ?></span>
+							<span class="apca-badge apca-badge-info"><?php echo esc_html( sprintf( /* translators: %s: number of informational notices */ _n( '%s notice', '%s notices', $counts['info'], 'auditpilot-content-audit' ), number_format_i18n( $counts['info'] ) ) ); ?></span>
 						<?php endif; ?>
 					</div>
 				</div>

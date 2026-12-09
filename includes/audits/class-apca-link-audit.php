@@ -12,13 +12,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Audits a post's links for empty placeholders, broken internal targets,
  * and (optionally) broken or redirecting external URLs.
+ *
+ * @since 1.0
  */
 class APCA_Link_Audit extends APCA_Abstract_Audit {
 
+	/**
+	 * Category slug that issues from this audit are filed under.
+	 *
+	 * @since 1.0
+	 *
+	 * @var string
+	 */
 	const CATEGORY = 'links';
 
 	/**
 	 * Audit settings.
+	 *
+	 * @since 1.0
 	 *
 	 * @var array
 	 */
@@ -27,12 +38,16 @@ class APCA_Link_Audit extends APCA_Abstract_Audit {
 	/**
 	 * Cache of external URL status codes already checked, keyed by URL.
 	 *
+	 * @since 1.0
+	 *
 	 * @var array
 	 */
 	private static $checked_urls = array();
 
 	/**
 	 * Constructor.
+	 *
+	 * @since 1.0
 	 *
 	 * @param array $settings Audit settings.
 	 */
@@ -48,6 +63,8 @@ class APCA_Link_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Run the link audit against a single post.
+	 *
+	 * @since 1.0
 	 *
 	 * @param WP_Post $post Post to audit.
 	 * @return array List of issues found.
@@ -79,6 +96,8 @@ class APCA_Link_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Check a set of links for empty or placeholder href values.
+	 *
+	 * @since 1.0
 	 *
 	 * @param array[] $links Links as returned by get_links_from_content().
 	 * @return array List of issues found.
@@ -118,6 +137,8 @@ class APCA_Link_Audit extends APCA_Abstract_Audit {
 	/**
 	 * Check a set of links for broken internal targets.
 	 *
+	 * @since 1.0
+	 *
 	 * @param array[] $links Links as returned by get_links_from_content().
 	 * @return array List of issues found.
 	 */
@@ -155,7 +176,7 @@ class APCA_Link_Audit extends APCA_Abstract_Audit {
 				'broken_internal_link',
 				'error',
 				sprintf(
-					/* translators: URL */
+					/* translators: %s: the broken internal link URL */
 					__( 'Broken internal link: %s', 'auditpilot-content-audit' ),
 					esc_url( $url )
 				),
@@ -168,6 +189,8 @@ class APCA_Link_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Check a set of links for broken or redirecting external URLs.
+	 *
+	 * @since 1.0
 	 *
 	 * @param array[] $links Links as returned by get_links_from_content().
 	 * @return array List of issues found.
@@ -206,7 +229,7 @@ class APCA_Link_Audit extends APCA_Abstract_Audit {
 					'broken_external_link',
 					'error',
 					sprintf(
-						/* translators: 1: URL, 2: HTTP status code */
+						/* translators: 1: the broken external link URL, 2: HTTP status code */
 						__( 'Broken external link (HTTP %2$d): %1$s', 'auditpilot-content-audit' ),
 						esc_url( $href ),
 						$status
@@ -221,7 +244,7 @@ class APCA_Link_Audit extends APCA_Abstract_Audit {
 					'redirecting_link',
 					'info',
 					sprintf(
-						/* translators: 1: URL, 2: HTTP status code */
+						/* translators: 1: the redirecting link URL, 2: HTTP status code */
 						__( 'Redirecting link (HTTP %2$d): %1$s', 'auditpilot-content-audit' ),
 						esc_url( $href ),
 						$status
@@ -240,6 +263,8 @@ class APCA_Link_Audit extends APCA_Abstract_Audit {
 	/**
 	 * Get the path component of a URL.
 	 *
+	 * @since 1.0
+	 *
 	 * @param string $url URL to parse.
 	 * @return string Path, or '/' if none is present.
 	 */
@@ -250,6 +275,8 @@ class APCA_Link_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Check whether an internal path resolves to an existing post or term.
+	 *
+	 * @since 1.0
 	 *
 	 * @param string $path Path to check.
 	 * @return bool True if the path resolves to a post or public taxonomy term.
@@ -281,17 +308,20 @@ class APCA_Link_Audit extends APCA_Abstract_Audit {
 	/**
 	 * Fetch the HTTP status code for an external URL.
 	 *
+	 * @since 1.0
+	 *
 	 * @param string $url URL to check.
 	 * @return int HTTP status code, or 0 if the request failed.
 	 */
 	private function check_url_status( $url ) {
 		$timeout = isset( $this->settings['external_link_timeout'] ) ? (int) $this->settings['external_link_timeout'] : 5;
 
-		$response = wp_remote_head(
+		// wp_safe_remote_head() refuses localhost, private and reserved addresses, so a link in post content can't make the server probe its own internal network (SSRF).
+		$response = wp_safe_remote_head(
 			$url,
 			array(
 				'timeout'     => $timeout,
-				'user-agent'  => 'Mozilla/5.0 (compatible; ContentAuditWP/' . APCA_VERSION . ')',
+				'user-agent'  => 'Mozilla/5.0 (compatible; AuditPilot/' . APCA_VERSION . ')',
 				'redirection' => 0,
 			)
 		);

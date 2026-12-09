@@ -12,13 +12,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Audits a post's heading structure for duplicate H1s, skipped levels,
  * and missing subheadings on long content.
+ *
+ * @since 1.0
  */
 class APCA_Heading_Audit extends APCA_Abstract_Audit {
 
+	/**
+	 * Category slug that issues from this audit are filed under.
+	 *
+	 * @since 1.0
+	 *
+	 * @var string
+	 */
 	const CATEGORY = 'headings';
 
 	/**
 	 * Run the heading audit against a single post.
+	 *
+	 * @since 1.0
 	 *
 	 * @param WP_Post $post Post to audit.
 	 * @return array List of issues found.
@@ -49,6 +60,8 @@ class APCA_Heading_Audit extends APCA_Abstract_Audit {
 	/**
 	 * Check content for duplicate or unexpected H1 tags.
 	 *
+	 * @since 1.0
+	 *
 	 * @param string $content Post content to scan.
 	 * @return array List of issues found.
 	 */
@@ -67,7 +80,7 @@ class APCA_Heading_Audit extends APCA_Abstract_Audit {
 				'multiple_h1',
 				'error',
 				sprintf(
-					/* translators: number of H1 tags found */
+					/* translators: %d: number of H1 tags found in the content */
 					__( 'Multiple H1 tags found (%d). Each page should have only one H1.', 'auditpilot-content-audit' ),
 					count( $h1s )
 				),
@@ -86,6 +99,8 @@ class APCA_Heading_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Check content for skipped heading levels (e.g. H2 to H4).
+	 *
+	 * @since 1.0
 	 *
 	 * @param string $content Post content to scan.
 	 * @return array List of issues found.
@@ -140,12 +155,14 @@ class APCA_Heading_Audit extends APCA_Abstract_Audit {
 	/**
 	 * Check whether long content is missing subheadings.
 	 *
+	 * @since 1.0
+	 *
 	 * @param WP_Post $post    Post being checked (unused; kept for signature consistency with sibling checks).
 	 * @param string  $content Post content to scan.
 	 * @return array|null Issue entry, or null if there's no issue.
 	 */
 	private function check_missing_headings( $post, $content ) {
-		$word_count = str_word_count( wp_strip_all_tags( $content ) );
+		$word_count = $this->count_words( $content );
 
 		if ( $word_count < 300 ) {
 			return null;
@@ -166,7 +183,7 @@ class APCA_Heading_Audit extends APCA_Abstract_Audit {
 				'missing_headings',
 				'warning',
 				sprintf(
-					/* translators: word count */
+					/* translators: %d: number of words in the content */
 					__( 'Content has %d words but no subheadings (H2–H6). Add headings to improve readability.', 'auditpilot-content-audit' ),
 					$word_count
 				),

@@ -13,11 +13,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Registers the plugin's admin pages and handles admin-side requests
  * (settings save, CSV export) plus shared label/formatting helpers
  * used by the admin view templates.
+ *
+ * @since 1.0
  */
 class APCA_Admin {
 
 	/**
 	 * Constructor. Registers admin hooks.
+	 *
+	 * @since 1.0
 	 */
 	public function __construct() {
 		add_action( 'admin_menu', array( $this, 'add_menu_pages' ) );
@@ -29,6 +33,10 @@ class APCA_Admin {
 
 	/**
 	 * Register the plugin's top-level and submenu admin pages.
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	public function add_menu_pages() {
 		add_menu_page(
@@ -72,7 +80,10 @@ class APCA_Admin {
 	/**
 	 * Enqueue admin CSS/JS on the plugin's own admin pages.
 	 *
+	 * @since 1.0
+	 *
 	 * @param string $hook Current admin page hook suffix.
+	 * @return void
 	 */
 	public function enqueue_assets( $hook ) {
 		$apca_pages = array(
@@ -122,35 +133,77 @@ class APCA_Admin {
 	}
 
 	/**
+	 * Stop rendering for users who lack the capability to manage the plugin.
+	 *
+	 * The menu registration already enforces this; the extra check keeps the
+	 * views safe if a callback is ever invoked from somewhere else.
+	 *
+	 * @since 1.1
+	 *
+	 * @return void
+	 */
+	private function authorize_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'auditpilot-content-audit' ), '', array( 'response' => 403 ) );
+		}
+	}
+
+	/**
 	 * Render the dashboard admin page.
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	public function render_dashboard() {
+		$this->authorize_page();
 		require_once APCA_PATH . 'admin/views/dashboard.php';
 	}
 
 	/**
 	 * Render the scan results admin page.
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	public function render_results() {
+		$this->authorize_page();
 		require_once APCA_PATH . 'admin/views/results.php';
 	}
 
 	/**
 	 * Render the settings admin page.
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	public function render_settings() {
+		$this->authorize_page();
 		require_once APCA_PATH . 'admin/views/settings.php';
 	}
 
 	/**
 	 * Handle the CSV export request on admin_init, if one was made.
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	public function handle_export() {
-		if (
-			! isset( $_GET['page'], $_GET['action'], $_GET['scan_id'] ) ||
-			'auditpilot-content-audit-results' !== $_GET['page'] ||
-			'export_csv' !== $_GET['action']
-		) {
+		// Read-only routing check; the nonce is verified below, once we know this is an export request.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! isset( $_GET['page'], $_GET['action'], $_GET['scan_id'] ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$page = sanitize_key( wp_unslash( $_GET['page'] ) );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$action = sanitize_key( wp_unslash( $_GET['action'] ) );
+
+		if ( 'auditpilot-content-audit-results' !== $page || 'export_csv' !== $action ) {
 			return;
 		}
 
@@ -160,12 +213,16 @@ class APCA_Admin {
 
 		check_admin_referer( 'apca_export_csv' );
 
-		$scan_id = (int) $_GET['scan_id'];
+		$scan_id = absint( wp_unslash( $_GET['scan_id'] ) );
 		APCA_Exporter::export_csv( $scan_id );
 	}
 
 	/**
 	 * Save the plugin's settings from the settings page form submission.
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	public function save_settings() {
 		if (
@@ -179,19 +236,21 @@ class APCA_Admin {
 			return;
 		}
 
-		$post_types     = isset( $_POST['post_types'] ) ? array_map( 'sanitize_key', (array) $_POST['post_types'] ) : array();
-		$post_statuses  = isset( $_POST['post_statuses'] ) ? array_map( 'sanitize_key', (array) $_POST['post_statuses'] ) : array();
-		$enabled_audits = isset( $_POST['enabled_audits'] ) ? array_map( 'sanitize_key', (array) $_POST['enabled_audits'] ) : array();
+		// Every list is intersected with its allowlist so a forged request can't store unknown post types, statuses or audit modules.
+		$post_types     = $this->filter_to_allowed( self::get_posted_list( 'post_types' ), array_keys( get_post_types( array( 'public' => true ) ) ) );
+		$post_statuses  = $this->filter_to_allowed( self::get_posted_list( 'post_statuses' ), self::get_allowed_statuses() );
+		$enabled_audits = $this->filter_to_allowed( self::get_posted_list( 'enabled_audits' ), self::get_allowed_audits() );
 
+		// Numeric limits mirror the min/max attributes on the settings form fields.
 		$settings = array(
 			'post_types'              => $post_types,
 			'post_statuses'           => $post_statuses,
 			'enabled_audits'          => $enabled_audits,
-			'short_content_threshold' => isset( $_POST['short_content_threshold'] ) ? absint( $_POST['short_content_threshold'] ) : 300,
-			'old_draft_days'          => isset( $_POST['old_draft_days'] ) ? absint( $_POST['old_draft_days'] ) : 30,
-			'large_image_kb'          => isset( $_POST['large_image_kb'] ) ? absint( $_POST['large_image_kb'] ) : 500,
-			'check_external_links'    => isset( $_POST['check_external_links'] ) ? (bool) $_POST['check_external_links'] : false,
-			'delete_on_deactivation'  => isset( $_POST['delete_on_deactivation'] ) ? (bool) $_POST['delete_on_deactivation'] : false,
+			'short_content_threshold' => $this->clamp_posted_int( 'short_content_threshold', 300, 50, 5000 ),
+			'old_draft_days'          => $this->clamp_posted_int( 'old_draft_days', 30, 1, 365 ),
+			'large_image_kb'          => $this->clamp_posted_int( 'large_image_kb', 500, 50, 10000 ),
+			'check_external_links'    => ! empty( $_POST['check_external_links'] ),
+			'delete_on_deactivation'  => ! empty( $_POST['delete_on_deactivation'] ),
 		);
 
 		update_option( 'apca_settings', $settings );
@@ -209,7 +268,85 @@ class APCA_Admin {
 	}
 
 	/**
+	 * Read a submitted list of slugs from the settings form.
+	 *
+	 * The nonce is verified by save_settings() before this is called.
+	 *
+	 * @since 1.1
+	 *
+	 * @param string $key Field name in $_POST.
+	 * @return string[] Sanitized slugs.
+	 */
+	private static function get_posted_list( $key ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in save_settings().
+		if ( ! isset( $_POST[ $key ] ) ) {
+			return array();
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce verified in save_settings(); each value is sanitized by sanitize_key() below.
+		return array_map( 'sanitize_key', (array) wp_unslash( $_POST[ $key ] ) );
+	}
+
+	/**
+	 * Keep only the values that appear in an allowlist.
+	 *
+	 * @since 1.1
+	 *
+	 * @param string[] $values  Submitted values.
+	 * @param string[] $allowed Permitted values.
+	 * @return string[] Re-indexed list of permitted, unique values.
+	 */
+	private function filter_to_allowed( $values, $allowed ) {
+		return array_values( array_unique( array_intersect( $values, $allowed ) ) );
+	}
+
+	/**
+	 * Read a submitted integer and clamp it to a range.
+	 *
+	 * @since 1.1
+	 *
+	 * @param string $key     Field name in $_POST.
+	 * @param int    $fallback Value used when the field is missing.
+	 * @param int    $min     Lowest permitted value.
+	 * @param int    $max     Highest permitted value.
+	 * @return int Value within $min and $max.
+	 */
+	private function clamp_posted_int( $key, $fallback, $min, $max ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in save_settings().
+		if ( ! isset( $_POST[ $key ] ) ) {
+			return $fallback;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in save_settings().
+		return max( $min, min( $max, absint( wp_unslash( $_POST[ $key ] ) ) ) );
+	}
+
+	/**
+	 * Get the post statuses that can be selected for scanning.
+	 *
+	 * @since 1.1
+	 *
+	 * @return string[] Status slugs.
+	 */
+	public static function get_allowed_statuses() {
+		return array( 'publish', 'draft', 'pending', 'private' );
+	}
+
+	/**
+	 * Get the audit modules that can be enabled.
+	 *
+	 * @since 1.1
+	 *
+	 * @return string[] Audit slugs.
+	 */
+	public static function get_allowed_audits() {
+		return array( 'content', 'media', 'headings', 'links', 'seo', 'builder' );
+	}
+
+	/**
 	 * Add Dashboard/Settings links to the plugin's row on the Plugins page.
+	 *
+	 * @since 1.0
 	 *
 	 * @param string[] $links Existing plugin action links.
 	 * @return string[] Modified plugin action links.
@@ -225,6 +362,8 @@ class APCA_Admin {
 	/**
 	 * Get a human-readable label for an issue severity.
 	 *
+	 * @since 1.0
+	 *
 	 * @param string $severity Severity slug.
 	 * @return string Display label.
 	 */
@@ -239,6 +378,8 @@ class APCA_Admin {
 
 	/**
 	 * Get a human-readable label for an issue category.
+	 *
+	 * @since 1.0
 	 *
 	 * @param string $category Category slug.
 	 * @return string Display label.
@@ -258,6 +399,8 @@ class APCA_Admin {
 	/**
 	 * Get a human-readable label for a scan status.
 	 *
+	 * @since 1.0
+	 *
 	 * @param string $status Status slug.
 	 * @return string Display label.
 	 */
@@ -272,6 +415,8 @@ class APCA_Admin {
 
 	/**
 	 * Get a CSS class name for a score, based on its value band.
+	 *
+	 * @since 1.0
 	 *
 	 * @param int $score Score value (0-100).
 	 * @return string CSS class: 'good', 'average', or 'poor'.

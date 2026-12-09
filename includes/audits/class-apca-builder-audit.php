@@ -11,13 +11,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Audits a post's Gutenberg blocks and Elementor widgets for empty content.
+ *
+ * @since 1.0
  */
 class APCA_Builder_Audit extends APCA_Abstract_Audit {
 
+	/**
+	 * Category slug that issues from this audit are filed under.
+	 *
+	 * @since 1.0
+	 *
+	 * @var string
+	 */
 	const CATEGORY = 'builder';
 
 	/**
 	 * Run the builder audit against a single post.
+	 *
+	 * @since 1.0
 	 *
 	 * @param WP_Post $post Post to audit.
 	 * @return array List of issues found.
@@ -40,6 +51,8 @@ class APCA_Builder_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Check a post's Gutenberg blocks for empty content.
+	 *
+	 * @since 1.0
 	 *
 	 * @param WP_Post $post Post to check.
 	 * @return array List of issues found.
@@ -78,6 +91,8 @@ class APCA_Builder_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Recursively count empty Gutenberg blocks.
+	 *
+	 * @since 1.0
 	 *
 	 * @param array[] $blocks Blocks as returned by parse_blocks().
 	 * @return int Number of empty blocks found.
@@ -126,6 +141,8 @@ class APCA_Builder_Audit extends APCA_Abstract_Audit {
 	/**
 	 * Check a post's Elementor data for empty widgets.
 	 *
+	 * @since 1.0
+	 *
 	 * @param WP_Post $post Post to check.
 	 * @return array List of issues found.
 	 */
@@ -171,6 +188,8 @@ class APCA_Builder_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Recursively count empty Elementor text-based widgets.
+	 *
+	 * @since 1.0
 	 *
 	 * @param array[] $elements Elementor element tree.
 	 * @return int Number of empty widgets found.

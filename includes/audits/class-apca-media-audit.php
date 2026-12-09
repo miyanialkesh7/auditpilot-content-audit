@@ -12,13 +12,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Audits a post's media for missing alt text, broken attachment references,
  * and images over a configurable size threshold.
+ *
+ * @since 1.0
  */
 class APCA_Media_Audit extends APCA_Abstract_Audit {
 
+	/**
+	 * Category slug that issues from this audit are filed under.
+	 *
+	 * @since 1.0
+	 *
+	 * @var string
+	 */
 	const CATEGORY = 'media';
 
 	/**
 	 * Audit settings.
+	 *
+	 * @since 1.0
 	 *
 	 * @var array
 	 */
@@ -26,6 +37,8 @@ class APCA_Media_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Constructor.
+	 *
+	 * @since 1.0
 	 *
 	 * @param array $settings Audit settings.
 	 */
@@ -40,6 +53,8 @@ class APCA_Media_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Run the media audit against a single post.
+	 *
+	 * @since 1.0
 	 *
 	 * @param WP_Post $post Post to audit.
 	 * @return array List of issues found.
@@ -69,6 +84,8 @@ class APCA_Media_Audit extends APCA_Abstract_Audit {
 	/**
 	 * Check content for images missing alt text.
 	 *
+	 * @since 1.0
+	 *
 	 * @param string $content Post content to scan.
 	 * @return array List of issues found.
 	 */
@@ -89,7 +106,7 @@ class APCA_Media_Audit extends APCA_Abstract_Audit {
 				'missing_alt_text',
 				'warning',
 				sprintf(
-					/* translators: number of images missing alt text */
+					/* translators: %d: number of images missing alt text */
 					_n(
 						'%d image is missing alt text.',
 						'%d images are missing alt text.',
@@ -108,6 +125,8 @@ class APCA_Media_Audit extends APCA_Abstract_Audit {
 	/**
 	 * Check a post's referenced media attachments for broken or missing files.
 	 *
+	 * @since 1.0
+	 *
 	 * @param WP_Post $post Post to check.
 	 * @return array List of issues found.
 	 */
@@ -122,7 +141,7 @@ class APCA_Media_Audit extends APCA_Abstract_Audit {
 					'broken_media',
 					'error',
 					sprintf(
-						/* translators: attachment ID */
+						/* translators: %d: attachment ID that no longer exists */
 						__( 'Media reference (ID: %d) no longer exists.', 'auditpilot-content-audit' ),
 						$attachment_id
 					),
@@ -137,7 +156,7 @@ class APCA_Media_Audit extends APCA_Abstract_Audit {
 					'broken_media',
 					'error',
 					sprintf(
-						/* translators: attachment ID */
+						/* translators: %d: attachment ID whose file is missing */
 						__( 'Media file (ID: %d) is missing from the server.', 'auditpilot-content-audit' ),
 						$attachment_id
 					),
@@ -154,6 +173,8 @@ class APCA_Media_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Check a post's referenced images against the large-image size threshold.
+	 *
+	 * @since 1.0
 	 *
 	 * @param WP_Post $post Post to check.
 	 * @return array List of issues found.
@@ -209,6 +230,8 @@ class APCA_Media_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Extract attachment IDs referenced in post content.
+	 *
+	 * @since 1.0
 	 *
 	 * @param string $content Post content to scan.
 	 * @return int[] Unique attachment IDs found.

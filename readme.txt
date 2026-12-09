@@ -2,9 +2,9 @@
 Contributors: alkesh7
 Tags: content audit, seo audit, broken links, alt text, site audit
 Requires at least: 6.8
-Tested up to: 7.0
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.0.2
+Stable tag: 1.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -207,6 +207,22 @@ Yes. The plugin is fully internationalized and ships with a `.pot` template file
 
 == Changelog ==
 
+= 1.1 =
+* Security: external link checks now use `wp_safe_remote_head()`, so links in post content can no longer make the server request localhost or private-network addresses.
+* Security: CSV exports neutralise cells that start with `=`, `+`, `-` or `@`, preventing spreadsheet formula injection from post titles.
+* Security: saved settings are validated against the registered post types, statuses and audit modules, and numeric thresholds are clamped to their allowed range.
+* Security: scan batches are capped at 50 posts per request, and the admin pages re-check the `manage_options` capability.
+* Fixed: word counts now work for non-Latin and accented text (Hindi, Arabic, CJK and others) instead of only ASCII words.
+* Fixed: the old-draft check compared local time against UTC; it now uses the GMT modified date.
+* Fixed: result pagination dropped the search, post type and issue type filters on page 2 and beyond.
+* Fixed: database tables could fail to install on MySQL older than 8.0.13 because of default values on TEXT columns. Existing installs are upgraded automatically.
+* Fixed: CSV export no longer triggers a deprecation notice on PHP 8.4 and newer.
+* Fixed: uninstalling on Multisite now removes the tables and options of every sub-site.
+* Fixed: the Edit button no longer renders an empty link when the post was deleted or can't be edited.
+* i18n: "time ago" text and the dashboard error/warning/notice badges are now fully translatable with correct plural forms; translator comments clarified.
+* Tested up to WordPress 7.2.
+* Developer: added `@since` tags and docblocks throughout.
+
 = 1.0.2 =
 * Security: hardened DROP TABLE statements against the SQL injection sniff by switching to `$wpdb->prepare()` with `%i` identifiers.
 * Performance: fixed an N+1 query in the content-score calculation — now a single grouped query instead of one query per category.
@@ -223,6 +239,9 @@ Yes. The plugin is fully internationalized and ships with a `.pot` template file
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.1 =
+Security hardening (safer external link checks, CSV export and settings validation), better translation support and a database schema fix. Recommended for all users.
 
 = 1.0.1 =
 Now requires PHP 8.1 or higher. If your host runs PHP 7.4–8.0, upgrade PHP before updating this plugin.

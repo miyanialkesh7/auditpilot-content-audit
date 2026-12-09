@@ -12,11 +12,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Handles the AJAX-driven scan lifecycle: starting a scan, processing
  * batches of posts through the enabled audits, and reporting status.
+ *
+ * @since 1.0
  */
 class APCA_Scanner {
 
 	/**
+	 * Maximum number of posts accepted in a single scan batch request.
+	 *
+	 * @since 1.1
+	 *
+	 * @var int
+	 */
+	const MAX_BATCH_SIZE = 50;
+
+	/**
 	 * Constructor. Registers AJAX action hooks.
+	 *
+	 * @since 1.0
 	 */
 	public function __construct() {
 		add_action( 'wp_ajax_apca_start_scan', array( $this, 'ajax_start_scan' ) );
@@ -26,6 +39,10 @@ class APCA_Scanner {
 
 	/**
 	 * AJAX handler: create a new scan and return the post IDs to process.
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	public function ajax_start_scan() {
 		check_ajax_referer( 'apca_scan_nonce', 'nonce' );
@@ -63,6 +80,10 @@ class APCA_Scanner {
 
 	/**
 	 * AJAX handler: run enabled audits over a batch of posts and record issues.
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	public function ajax_scan_batch() {
 		check_ajax_referer( 'apca_scan_nonce', 'nonce' );
@@ -71,8 +92,10 @@ class APCA_Scanner {
 			wp_send_json_error( array( 'message' => __( 'Permission denied.', 'auditpilot-content-audit' ) ) );
 		}
 
-		$scan_id  = isset( $_POST['scan_id'] ) ? (int) $_POST['scan_id'] : 0;
-		$post_ids = isset( $_POST['post_ids'] ) ? array_map( 'intval', (array) $_POST['post_ids'] ) : array();
+		$scan_id = isset( $_POST['scan_id'] ) ? absint( wp_unslash( $_POST['scan_id'] ) ) : 0;
+		// absint() + array_unique() drop junk and duplicates; the cap stops one request from holding a PHP worker for a whole-site scan.
+		$post_ids = isset( $_POST['post_ids'] ) ? array_values( array_unique( array_filter( array_map( 'absint', (array) wp_unslash( $_POST['post_ids'] ) ) ) ) ) : array();
+		$post_ids = array_slice( $post_ids, 0, self::MAX_BATCH_SIZE );
 
 		if ( ! $scan_id || empty( $post_ids ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid scan parameters.', 'auditpilot-content-audit' ) ) );
@@ -90,6 +113,7 @@ class APCA_Scanner {
 
 		$audits = $this->get_audit_instances( $settings );
 
+		// Run every enabled audit over each post in this batch. Posts deleted since the scan started are skipped.
 		foreach ( $post_ids as $post_id ) {
 			$post = get_post( $post_id );
 			if ( ! $post ) {
@@ -109,6 +133,7 @@ class APCA_Scanner {
 			++$scanned_count;
 		}
 
+		// Increment the counters in SQL rather than read-modify-write, so overlapping batch requests can't lose updates.
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic counter increment on a custom table; no WordPress API equivalent.
 		$wpdb->query(
@@ -130,6 +155,10 @@ class APCA_Scanner {
 
 	/**
 	 * AJAX handler: return a scan's current status, optionally marking it complete.
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	public function ajax_get_scan_status() {
 		check_ajax_referer( 'apca_scan_nonce', 'nonce' );
@@ -138,7 +167,7 @@ class APCA_Scanner {
 			wp_send_json_error();
 		}
 
-		$scan_id = isset( $_POST['scan_id'] ) ? (int) $_POST['scan_id'] : 0;
+		$scan_id = isset( $_POST['scan_id'] ) ? absint( wp_unslash( $_POST['scan_id'] ) ) : 0;
 
 		if ( ! $scan_id ) {
 			wp_send_json_error();
@@ -149,7 +178,7 @@ class APCA_Scanner {
 			wp_send_json_error();
 		}
 
-		$is_complete = isset( $_POST['complete'] ) && '1' === $_POST['complete'];
+		$is_complete = isset( $_POST['complete'] ) && '1' === sanitize_key( wp_unslash( $_POST['complete'] ) );
 
 		if ( $is_complete && 'running' === $scan->status ) {
 			APCA_Database::update_scan(
@@ -173,6 +202,8 @@ class APCA_Scanner {
 
 	/**
 	 * Query the post IDs to scan based on the configured post types/statuses.
+	 *
+	 * @since 1.0
 	 *
 	 * @param array $settings Scan settings.
 	 * @return int[] Post IDs to scan.
@@ -206,6 +237,8 @@ class APCA_Scanner {
 
 	/**
 	 * Instantiate the audit classes enabled in settings.
+	 *
+	 * @since 1.0
 	 *
 	 * @param array $settings Scan settings.
 	 * @return APCA_Abstract_Audit[] Enabled audit instances.
@@ -251,6 +284,8 @@ class APCA_Scanner {
 
 	/**
 	 * Get the plugin's saved settings, merged with defaults.
+	 *
+	 * @since 1.0
 	 *
 	 * @return array Settings.
 	 */

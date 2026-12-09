@@ -11,13 +11,37 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Streams a scan's issues to the browser as a downloadable CSV file.
+ *
+ * @since 1.0
  */
 class APCA_Exporter {
 
 	/**
+	 * Neutralise spreadsheet formula injection in a CSV cell.
+	 *
+	 * Excel, LibreOffice and Google Sheets treat a cell beginning with
+	 * =, +, -, @, tab or carriage return as a formula. Post titles come from
+	 * authors, so they are prefixed with a single quote to force plain text.
+	 *
+	 * @since 1.1
+	 *
+	 * @param mixed $value Raw cell value.
+	 * @return mixed Safe cell value; non-strings are returned unchanged.
+	 */
+	public static function sanitize_csv_cell( $value ) {
+		if ( is_string( $value ) && '' !== $value && false !== strpos( "=+-@\t\r", $value[0] ) ) {
+			return "'" . $value;
+		}
+		return $value;
+	}
+
+	/**
 	 * Output a scan's issues as a CSV download and exit.
 	 *
+	 * @since 1.0
+	 *
 	 * @param int $scan_id Scan ID to export.
+	 * @return void
 	 */
 	public static function export_csv( $scan_id ) {
 		$scan = APCA_Database::get_scan( $scan_id );
@@ -52,7 +76,10 @@ class APCA_Exporter {
 				__( 'Severity', 'auditpilot-content-audit' ),
 				__( 'Message', 'auditpilot-content-audit' ),
 				__( 'Found At', 'auditpilot-content-audit' ),
-			)
+			),
+			',',
+			'"',
+			'' // Empty escape char: standard RFC 4180 quoting, and avoids the PHP 8.4+ deprecation for omitting this argument.
 		);
 
 		$issues = APCA_Database::get_all_issues_for_export( $scan_id );
@@ -63,15 +90,18 @@ class APCA_Exporter {
 				$output,
 				array(
 					$issue->post_id,
-					$issue->post_title,
-					$issue->post_type,
-					$issue->post_url,
-					$issue->category,
-					$issue->issue_type,
-					$issue->severity,
-					$issue->message,
+					self::sanitize_csv_cell( $issue->post_title ),
+					self::sanitize_csv_cell( $issue->post_type ),
+					self::sanitize_csv_cell( $issue->post_url ),
+					self::sanitize_csv_cell( $issue->category ),
+					self::sanitize_csv_cell( $issue->issue_type ),
+					self::sanitize_csv_cell( $issue->severity ),
+					self::sanitize_csv_cell( $issue->message ),
 					$issue->created_at,
-				)
+				),
+				',',
+				'"',
+				''
 			);
 		}
 

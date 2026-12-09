@@ -2,6 +2,21 @@
 /**
  * Scan results page view.
  *
+ * Included by APCA_Admin::render_results(), so it runs inside that method's scope.
+ *
+ * Query args read (display filters only, no writes): scan_id, category, severity,
+ * post_type, issue_type, s (search) and paged.
+ *
+ * Variables built here for the markup below:
+ *   $scan        object  The scan row being shown (latest scan if scan_id is absent).
+ *   $issues      array   Issue rows for the current page, after filters.
+ *   $total       int     Total issues matching the filters, across all pages.
+ *   $score_data  array   Overall and per-category scores, or null if nothing was scanned.
+ *   $summary     array   Issue counts grouped by severity, category and post type.
+ *   $base_url    string  Results page URL for this scan, used to build filter and pagination links.
+ *
+ * @since 1.0
+ *
  * @package AuditPilot_Content_Audit
  */
 
@@ -63,7 +78,17 @@ $base_url = admin_url( 'admin.php?page=auditpilot-content-audit-results&scan_id=
 		<h1 class="apca-title">
 			<?php esc_html_e( 'Scan Results', 'auditpilot-content-audit' ); ?>
 			<?php if ( 'completed' === $scan->status ) : ?>
-				<span class="apca-title-meta"><?php echo esc_html( human_time_diff( strtotime( $scan->completed_at ), strtotime( current_time( 'mysql' ) ) ) . ' ' . __( 'ago', 'auditpilot-content-audit' ) ); ?></span>
+				<span class="apca-title-meta">
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: %s: human-readable time difference, e.g. "5 minutes" */
+							__( '%s ago', 'auditpilot-content-audit' ),
+							human_time_diff( strtotime( $scan->completed_at ), strtotime( current_time( 'mysql' ) ) )
+						)
+					);
+					?>
+				</span>
 			<?php endif; ?>
 		</h1>
 		<div class="apca-header-actions">
@@ -200,13 +225,18 @@ $base_url = admin_url( 'admin.php?page=auditpilot-content-audit-results&scan_id=
 					<?php echo esc_html( $issue->message ); ?>
 				</td>
 				<td class="apca-col-actions">
-					<?php if ( ! empty( $issue->post_url ) ) : ?>
-					<a href="<?php echo esc_url( get_edit_post_link( $issue->post_id ) ); ?>" class="button button-small" target="_blank">
-						<?php esc_html_e( 'Edit', 'auditpilot-content-audit' ); ?>
-					</a>
-					<a href="<?php echo esc_url( $issue->post_url ); ?>" class="button button-small" target="_blank">
-						<?php esc_html_e( 'View', 'auditpilot-content-audit' ); ?>
-					</a>
+					<?php if ( ! empty( $issue->post_url ) ) :
+						// get_edit_post_link() returns null when the user can't edit the post, or it was deleted since the scan.
+						$edit_link = get_edit_post_link( $issue->post_id );
+
+						if ( $edit_link ) : ?>
+							<a href="<?php echo esc_url( $edit_link ); ?>" class="button button-small" target="_blank" rel="noopener noreferrer">
+								<?php esc_html_e( 'Edit', 'auditpilot-content-audit' ); ?>
+							</a>
+						<?php endif; ?>
+						<a href="<?php echo esc_url( $issue->post_url ); ?>" class="button button-small" target="_blank" rel="noopener noreferrer">
+							<?php esc_html_e( 'View', 'auditpilot-content-audit' ); ?>
+						</a>
 					<?php endif; ?>
 				</td>
 			</tr>
@@ -216,20 +246,30 @@ $base_url = admin_url( 'admin.php?page=auditpilot-content-audit-results&scan_id=
 
 		<?php
 		if ( $total_pages > 1 ) :
+			// Carry every active filter (including search, post type and issue type) onto the pagination links.
+			$active_filters = array_filter(
+				array(
+					'category'   => $filter_category,
+					'severity'   => $filter_severity,
+					'post_type'  => $filter_post_type,
+					'issue_type' => $filter_issue_type,
+					's'          => $search,
+				),
+				static function ( $value ) {
+					return '' !== $value;
+				}
+			);
+
+			// Add the filters first and append the %#% page placeholder last: add_query_arg() would URL-encode
+			// the placeholder, and paginate_links() could then no longer substitute the page number.
 			$pagination_args = array(
-				'base'      => add_query_arg( 'paged', '%#%', $base_url ),
+				'base'      => add_query_arg( $active_filters, $base_url ) . '&paged=%#%',
 				'format'    => '',
 				'prev_text' => '&laquo;',
 				'next_text' => '&raquo;',
 				'total'     => $total_pages,
 				'current'   => $current_page,
 			);
-			if ( $filter_category ) {
-				$pagination_args['base'] = add_query_arg( 'category', $filter_category, $pagination_args['base'] );
-			}
-			if ( $filter_severity ) {
-				$pagination_args['base'] = add_query_arg( 'severity', $filter_severity, $pagination_args['base'] );
-			}
 			?>
 	<div class="apca-pagination">
 			<?php echo paginate_links( $pagination_args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>

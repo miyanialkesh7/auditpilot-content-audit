@@ -13,13 +13,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Audits a post's core content fields: body, featured image, excerpt,
  * word count, and draft staleness.
+ *
+ * @since 1.0
  */
 class APCA_Content_Audit extends APCA_Abstract_Audit {
 
+	/**
+	 * Category slug that issues from this audit are filed under.
+	 *
+	 * @since 1.0
+	 *
+	 * @var string
+	 */
 	const CATEGORY = 'content';
 
 	/**
 	 * Audit settings.
+	 *
+	 * @since 1.0
 	 *
 	 * @var array
 	 */
@@ -27,6 +38,8 @@ class APCA_Content_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Constructor.
+	 *
+	 * @since 1.0
 	 *
 	 * @param array $settings Audit settings.
 	 */
@@ -42,6 +55,8 @@ class APCA_Content_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Run the content audit against a single post.
+	 *
+	 * @since 1.0
 	 *
 	 * @param WP_Post $post Post to audit.
 	 * @return array List of issues found.
@@ -85,6 +100,8 @@ class APCA_Content_Audit extends APCA_Abstract_Audit {
 	/**
 	 * Check whether a post's content is empty.
 	 *
+	 * @since 1.0
+	 *
 	 * @param WP_Post $post Post to check.
 	 * @return array|null Issue entry, or null if there's no issue.
 	 */
@@ -105,6 +122,8 @@ class APCA_Content_Audit extends APCA_Abstract_Audit {
 	/**
 	 * Check whether a post is missing a featured image.
 	 *
+	 * @since 1.0
+	 *
 	 * @param WP_Post $post Post to check.
 	 * @return array|null Issue entry, or null if there's no issue.
 	 */
@@ -122,6 +141,8 @@ class APCA_Content_Audit extends APCA_Abstract_Audit {
 
 	/**
 	 * Check whether a post is missing a manual excerpt.
+	 *
+	 * @since 1.0
 	 *
 	 * @param WP_Post $post Post to check.
 	 * @return array|null Issue entry, or null if there's no issue.
@@ -141,6 +162,8 @@ class APCA_Content_Audit extends APCA_Abstract_Audit {
 	/**
 	 * Check whether a post's content is below the configured word-count threshold.
 	 *
+	 * @since 1.0
+	 *
 	 * @param WP_Post $post Post to check.
 	 * @return array|null Issue entry, or null if there's no issue.
 	 */
@@ -152,14 +175,14 @@ class APCA_Content_Audit extends APCA_Abstract_Audit {
 			return null;
 		}
 
-		$word_count = str_word_count( $content );
+		$word_count = $this->count_words( $content );
 
 		if ( $word_count < $threshold ) {
 			return $this->issue(
 				'short_content',
 				'warning',
 				sprintf(
-					/* translators: 1: word count, 2: threshold */
+					/* translators: 1: word count of the post, 2: minimum recommended word count */
 					__( 'Content is short: %1$d words (minimum recommended: %2$d).', 'auditpilot-content-audit' ),
 					$word_count,
 					$threshold
@@ -177,6 +200,8 @@ class APCA_Content_Audit extends APCA_Abstract_Audit {
 	/**
 	 * Check whether a draft post has gone untouched past the configured age threshold.
 	 *
+	 * @since 1.0
+	 *
 	 * @param WP_Post $post Post to check.
 	 * @return array|null Issue entry, or null if there's no issue.
 	 */
@@ -185,9 +210,10 @@ class APCA_Content_Audit extends APCA_Abstract_Audit {
 			return null;
 		}
 
+		// Compare in UTC on both sides; post_modified is site-local time and would skew the result by the timezone offset.
 		$days     = (int) $this->settings['old_draft_days'];
-		$modified = strtotime( $post->post_modified );
-		$cutoff   = strtotime( "-{$days} days" );
+		$modified = strtotime( $post->post_modified_gmt . ' UTC' );
+		$cutoff   = time() - ( $days * DAY_IN_SECONDS );
 
 		if ( $modified < $cutoff ) {
 			$days_old = (int) round( ( time() - $modified ) / DAY_IN_SECONDS );
@@ -195,7 +221,7 @@ class APCA_Content_Audit extends APCA_Abstract_Audit {
 				'old_draft',
 				'info',
 				sprintf(
-					/* translators: 1: number of days old */
+					/* translators: %d: number of days since the draft was last updated */
 					__( 'Draft has not been updated in %d days.', 'auditpilot-content-audit' ),
 					$days_old
 				),

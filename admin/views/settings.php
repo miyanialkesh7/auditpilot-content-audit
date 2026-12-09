@@ -2,6 +2,18 @@
 /**
  * Settings page view.
  *
+ * Included by APCA_Admin::render_settings(). The form posts back to the same
+ * page and is handled on admin_init by APCA_Admin::save_settings(), which
+ * verifies the apca_save_settings nonce.
+ *
+ * Variables built here for the markup below:
+ *   $settings        array  Saved settings merged with defaults.
+ *   $all_post_types  array  Public post type objects offered for scanning.
+ *   $all_statuses    array  Post status slug => label choices.
+ *   $all_audits      array  Audit module slug => label choices.
+ *
+ * @since 1.0
+ *
  * @package AuditPilot_Content_Audit
  */
 

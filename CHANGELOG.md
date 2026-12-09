@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1] - 2026-12-09
+
+### Security
+
+- External link checks use `wp_safe_remote_head()` instead of `wp_remote_head()` to block server-side request forgery against localhost and private networks. The user agent no longer uses the stale `ContentAuditWP` name.
+- CSV export prefixes cells beginning with `=`, `+`, `-`, `@`, tab or carriage return with a single quote (`APCA_Exporter::sanitize_csv_cell()`).
+- `APCA_Admin::save_settings()` intersects submitted post types, statuses and audits with allowlists and clamps numeric thresholds to the form's min/max.
+- Scan batch requests are capped at `APCA_Scanner::MAX_BATCH_SIZE` (50), de-duplicated and unslashed; admin page callbacks re-check `manage_options`; `$_GET` routing values in the export handler are sanitized.
+- Removed the unused `APCA_Abstract_Audit::get_clean_content()`, which ran `do_shortcode()` on arbitrary post content.
+- Added `rel="noopener noreferrer"` to `target="_blank"` links on the results page.
+
+### Fixed
+
+- Word counts use a Unicode-aware counter (`APCA_Abstract_Audit::count_words()`) that honours `wp_get_word_count_type()`, replacing ASCII-only `str_word_count()`.
+- Old-draft detection compares `post_modified_gmt` with UTC instead of site-local time.
+- Results pagination keeps the search, post type and issue type filters.
+- Removed `DEFAULT ''` from the `post_title` and `message` TEXT columns so `dbDelta()` succeeds on MySQL < 8.0.13 and strict MariaDB. `DB_VERSION` is now `1.1` and `APCA_Database::maybe_upgrade()` re-runs the installer on `plugins_loaded`.
+- CSV export passes the `$escape` argument to `fputcsv()` explicitly, fixing a deprecation notice on PHP 8.4+ and producing standard RFC 4180 quoting.
+- `uninstall.php` removes tables and options for every sub-site on Multisite.
+- The results page no longer outputs an empty Edit link when `get_edit_post_link()` returns `null`.
+
+### Changed
+
+- "Time ago" strings and the dashboard error/warning/notice badges are single, pluralised translatable strings.
+- Translator comments name each placeholder.
+- `phpcs.xml.dist` now enforces the stock-WPCS rules that Plugin Check's ruleset uses (prepared SQL, nonce verification, input validation, output escaping, development functions).
+- `Tested up to` raised to 7.2; plugin header license is now `GPL-2.0-or-later`.
+- Added `@since` tags and docblocks to all classes, methods and constants, plus inline comments on the scoring and query-building logic.
+
 ## [1.0.2] - 2026-07-31
 
 ### Security

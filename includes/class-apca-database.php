@@ -13,13 +13,44 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Manages the plugin's custom database tables and all reads/writes
  * to scan and issue records.
+ *
+ * @since 1.0
  */
 class APCA_Database {
 
-	const DB_VERSION = '1.0';
+	/**
+	 * Current database schema version.
+	 *
+	 * Bump this whenever create_tables() changes so maybe_upgrade() re-runs dbDelta().
+	 *
+	 * @since 1.0
+	 *
+	 * @var string
+	 */
+	const DB_VERSION = '1.1';
+
+	/**
+	 * Re-run the schema installer when the stored schema version is out of date.
+	 *
+	 * Tables were previously only created on activation, so a site that
+	 * updated the plugin in place never received schema changes.
+	 *
+	 * @since 1.1
+	 *
+	 * @return void
+	 */
+	public static function maybe_upgrade() {
+		if ( get_option( 'apca_db_version' ) !== self::DB_VERSION ) {
+			self::create_tables();
+		}
+	}
 
 	/**
 	 * Drop the plugin's custom tables and delete the stored schema version.
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	public static function drop_tables() {
 		global $wpdb;
@@ -32,6 +63,10 @@ class APCA_Database {
 
 	/**
 	 * Drop the plugin's tables on deactivation, if the setting is enabled.
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	public static function maybe_drop_tables() {
 		$settings = get_option( 'apca_settings', array() );
@@ -42,6 +77,10 @@ class APCA_Database {
 
 	/**
 	 * Create (or update) the plugin's custom tables via dbDelta().
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	public static function create_tables() {
 		global $wpdb;
@@ -51,6 +90,7 @@ class APCA_Database {
 		$scans_table  = $wpdb->prefix . 'apca_scans';
 		$issues_table = $wpdb->prefix . 'apca_issues';
 
+		// TEXT columns deliberately have no DEFAULT: MySQL < 8.0.13 and strict-mode MariaDB reject it, which makes dbDelta() fail silently.
 		$sql_scans = "CREATE TABLE $scans_table (
 			id bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
 			status varchar(20) NOT NULL DEFAULT 'pending',
@@ -68,12 +108,12 @@ class APCA_Database {
 			scan_id bigint(20) UNSIGNED NOT NULL,
 			post_id bigint(20) UNSIGNED NOT NULL,
 			post_type varchar(100) NOT NULL DEFAULT '',
-			post_title text NOT NULL DEFAULT '',
+			post_title text NOT NULL,
 			post_url varchar(2048) NOT NULL DEFAULT '',
 			category varchar(50) NOT NULL DEFAULT '',
 			issue_type varchar(100) NOT NULL DEFAULT '',
 			severity varchar(20) NOT NULL DEFAULT 'info',
-			message text NOT NULL DEFAULT '',
+			message text NOT NULL,
 			details longtext DEFAULT NULL,
 			created_at datetime NOT NULL,
 			PRIMARY KEY (id),
@@ -93,6 +133,8 @@ class APCA_Database {
 
 	/**
 	 * Insert a new scan row.
+	 *
+	 * @since 1.0
 	 *
 	 * @param array $settings Scan settings, stored as JSON.
 	 * @return int Newly inserted scan ID.
@@ -116,8 +158,11 @@ class APCA_Database {
 	/**
 	 * Update a scan row.
 	 *
+	 * @since 1.0
+	 *
 	 * @param int   $scan_id Scan ID to update.
 	 * @param array $data    Column values to update.
+	 * @return void
 	 */
 	public static function update_scan( $scan_id, $data ) {
 		global $wpdb;
@@ -134,6 +179,8 @@ class APCA_Database {
 	/**
 	 * Get a single scan by ID.
 	 *
+	 * @since 1.0
+	 *
 	 * @param int $scan_id Scan ID.
 	 * @return object|null Scan row, or null if not found.
 	 */
@@ -148,6 +195,8 @@ class APCA_Database {
 	/**
 	 * Get the most recently created scan.
 	 *
+	 * @since 1.0
+	 *
 	 * @return object|null Scan row, or null if none exist.
 	 */
 	public static function get_latest_scan() {
@@ -160,6 +209,8 @@ class APCA_Database {
 
 	/**
 	 * Get the most recent scans.
+	 *
+	 * @since 1.0
 	 *
 	 * @param int $limit Maximum number of scans to return.
 	 * @return object[] Scan rows.
@@ -178,9 +229,12 @@ class APCA_Database {
 	/**
 	 * Insert a single issue row for a post found during a scan.
 	 *
+	 * @since 1.0
+	 *
 	 * @param int     $scan_id Scan ID the issue belongs to.
 	 * @param WP_Post $post    Post the issue was found on.
 	 * @param array   $issue   Issue data (category, type, severity, message, details).
+	 * @return void
 	 */
 	public static function insert_issue( $scan_id, $post, $issue ) {
 		global $wpdb;
@@ -207,7 +261,10 @@ class APCA_Database {
 	/**
 	 * Delete all issues belonging to a scan.
 	 *
+	 * @since 1.0
+	 *
 	 * @param int $scan_id Scan ID whose issues should be deleted.
+	 * @return void
 	 */
 	public static function delete_scan_issues( $scan_id ) {
 		global $wpdb;
@@ -221,6 +278,8 @@ class APCA_Database {
 
 	/**
 	 * Get a filtered, paginated list of issues for a scan.
+	 *
+	 * @since 1.0
 	 *
 	 * @param int   $scan_id Scan ID to fetch issues for.
 	 * @param array $args    Filter/sort/pagination args (category, severity,
@@ -252,6 +311,8 @@ class APCA_Database {
 		$offset   = ( max( 1, (int) $args['page'] ) - 1 ) * (int) $args['per_page'];
 		$per_page = (int) $args['per_page'];
 
+		// Build the WHERE clause one filter at a time. Only fixed SQL fragments are appended to $where_sql;
+		// every user-supplied value goes into $where_params and is bound by $wpdb->prepare() below.
 		$table        = $wpdb->prefix . 'apca_issues';
 		$where_sql    = 'scan_id = %d';
 		$where_params = array( $scan_id );
@@ -312,6 +373,8 @@ class APCA_Database {
 	 * Get summary counts of issues for a scan, grouped by severity,
 	 * category, and post type.
 	 *
+	 * @since 1.0
+	 *
 	 * @param int $scan_id Scan ID.
 	 * @return array Array with 'by_severity', 'by_category', 'by_post_type',
 	 *               and 'posts_with_issues' keys.
@@ -359,6 +422,8 @@ class APCA_Database {
 	/**
 	 * Calculate per-category and overall content quality scores for a scan.
 	 *
+	 * @since 1.0
+	 *
 	 * @param int $scan_id Scan ID.
 	 * @return array|null Array with 'overall' (int) and 'categories' (array
 	 *                     of int scores), or null if the scan has no scanned posts.
@@ -403,12 +468,16 @@ class APCA_Database {
 			$deductions_by_category[ $row->category ] += (int) $row->cnt * $weight;
 		}
 
+		// Scoring: each issue deducts points by severity (error 10, warning 5, info 2). The deductions are
+		// compared against 20 points per scanned post, so a category loses 100% of its score only when
+		// the average post has 20+ points of issues in it. Each category score is floored at 0.
 		$max_deductions = $total_posts * 20;
 		foreach ( $categories as $category ) {
 			$raw_score           = max( 0, 100 - ( $max_deductions > 0 ? ( $deductions_by_category[ $category ] / $max_deductions ) * 100 : 0 ) );
 			$scores[ $category ] = (int) round( $raw_score );
 		}
 
+		// The overall score is the plain average of the category scores.
 		$overall = (int) round( array_sum( $scores ) / count( $scores ) );
 
 		return array(
@@ -419,6 +488,8 @@ class APCA_Database {
 
 	/**
 	 * Get all issues for a scan, ordered for CSV export.
+	 *
+	 * @since 1.0
 	 *
 	 * @param int $scan_id Scan ID.
 	 * @return object[] Issue rows.

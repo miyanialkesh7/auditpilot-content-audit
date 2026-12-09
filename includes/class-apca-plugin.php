@@ -11,11 +11,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Singleton that loads the plugin's dependencies and registers its hooks.
+ *
+ * @since 1.0
  */
 class APCA_Plugin {
 
 	/**
 	 * Singleton instance.
+	 *
+	 * @since 1.0
 	 *
 	 * @var APCA_Plugin|null
 	 */
@@ -23,6 +27,8 @@ class APCA_Plugin {
 
 	/**
 	 * Get the plugin's singleton instance.
+	 *
+	 * @since 1.0
 	 *
 	 * @return APCA_Plugin
 	 */
@@ -35,6 +41,8 @@ class APCA_Plugin {
 
 	/**
 	 * Constructor.
+	 *
+	 * @since 1.0
 	 */
 	private function __construct() {
 		$this->load_dependencies();
@@ -43,6 +51,10 @@ class APCA_Plugin {
 
 	/**
 	 * Load the plugin's class files.
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	private function load_dependencies() {
 		require_once APCA_PATH . 'includes/class-apca-database.php';
@@ -60,11 +72,16 @@ class APCA_Plugin {
 
 	/**
 	 * Register activation, deactivation, and admin hooks.
+	 *
+	 * @since 1.0
+	 *
+	 * @return void
 	 */
 	private function register_hooks() {
 		register_activation_hook( APCA_FILE, array( 'APCA_Database', 'create_tables' ) );
 		register_deactivation_hook( APCA_FILE, array( 'APCA_Database', 'maybe_drop_tables' ) );
 		add_action( 'wp_initialize_site', array( $this, 'create_tables_for_new_site' ) );
+		add_action( 'plugins_loaded', array( 'APCA_Database', 'maybe_upgrade' ) );
 
 		if ( is_admin() ) {
 			new APCA_Admin();
@@ -75,7 +92,10 @@ class APCA_Plugin {
 	/**
 	 * Create the plugin's custom tables when a new Multisite sub-site is created.
 	 *
+	 * @since 1.0
+	 *
 	 * @param WP_Site $new_site Newly created site object.
+	 * @return void
 	 */
 	public function create_tables_for_new_site( $new_site ) {
 		switch_to_blog( (int) $new_site->blog_id );
